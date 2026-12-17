@@ -44,15 +44,17 @@ module "rds" {
   deletion_protection     = false # Để false khi thực hành để chạy terraform destroy dễ dàng
   skip_final_snapshot     = true  # Trên Production thật của công ty hãy đổi thành false!
 
-  # Bắt buộc kết nối TLS/SSL (rds.force_ssl = 1)
+  # Bắt buộc kết nối TLS/SSL (rds.force_ssl và max_connections là static parameter → bắt buộc pending-reboot)
   parameters = [
     {
-      name  = "rds.force_ssl"
-      value = "1"
+      name         = "rds.force_ssl"
+      value        = "1"
+      apply_method = "pending-reboot"
     },
     {
-      name  = "max_connections"
-      value = "300"
+      name         = "max_connections"
+      value        = "300"
+      apply_method = "pending-reboot"
     }
   ]
 }

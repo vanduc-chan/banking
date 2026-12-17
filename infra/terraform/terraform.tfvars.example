@@ -21,5 +21,5 @@ redis_num_cache_clusters = 2
 
 # Amazon MQ RabbitMQ (đặt false nếu bạn chỉ muốn chạy V2 REST không dùng RabbitMQ)
 enable_amazon_mq      = true
-mq_deployment_mode    = "SINGLE_INSTANCE" # Đổi thành "CLUSTER_MULTI_AZ" + "mq.m5.large" khi cần test MQ Multi-AZ thật
-mq_host_instance_type = "mq.t3.micro"
+mq_deployment_mode    = "SINGLE_INSTANCE" # Đổi thành "CLUSTER_MULTI_AZ" khi cần test MQ Multi-AZ thật
+mq_host_instance_type = "mq.m7g.medium"   # RabbitMQ 3.13 yêu cầu từ mq.m7g.medium trở lên (không hỗ trợ mq.t3.micro)

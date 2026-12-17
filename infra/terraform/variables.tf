@@ -107,9 +107,9 @@ variable "mq_deployment_mode" {
 }
 
 variable "mq_host_instance_type" {
-  description = "Instance type cho Amazon MQ (mq.t3.micro cho SINGLE_INSTANCE; mq.m5.large cho CLUSTER_MULTI_AZ)"
+  description = "Instance type cho Amazon MQ RabbitMQ 3.13+ (mq.m7g.medium là nhỏ nhất được hỗ trợ)"
   type        = string
-  default     = "mq.t3.micro"
+  default     = "mq.m7g.medium"
 }
 
 # ============================================================
