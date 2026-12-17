@@ -1,0 +1,25 @@
+# Copy file này thành terraform.tfvars và sửa lại github_repo của bạn:
+#   cp terraform.tfvars.example terraform.tfvars
+
+aws_region   = "ap-southeast-1"
+project_name = "banking"
+environment  = "prod"
+
+# QUAN TRỌNG: Đổi thành username/repo GitHub của bạn để GitHub Actions push được lên ECR
+github_repo = "your-github-username/banking-demo"
+
+# Tiết kiệm $200 Credit:
+single_nat_gateway = true # Đổi thành false nếu muốn 3 NAT GW ở 3 AZ (tốn thêm ~$65/tháng)
+
+# RDS PostgreSQL Multi-AZ HA
+rds_instance_class = "db.t4g.micro"
+rds_multi_az       = true
+
+# ElastiCache Redis Multi-AZ HA (1 Primary + 1 Replica, Auto-Failover)
+redis_node_type          = "cache.t4g.micro"
+redis_num_cache_clusters = 2
+
+# Amazon MQ RabbitMQ (đặt false nếu bạn chỉ muốn chạy V2 REST không dùng RabbitMQ)
+enable_amazon_mq      = true
+mq_deployment_mode    = "SINGLE_INSTANCE" # Đổi thành "CLUSTER_MULTI_AZ" + "mq.m5.large" khi cần test MQ Multi-AZ thật
+mq_host_instance_type = "mq.t3.micro"
