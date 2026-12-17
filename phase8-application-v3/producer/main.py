@@ -18,7 +18,7 @@ from common.observability import instrument_fastapi
 
 REDIS_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")
 RABBITMQ_URL = os.getenv("RABBITMQ_URL", "amqp://guest:guest@rabbitmq:5672/")
-CORS_ORIGINS = "http://localhost:3000,https://npd-banking.co,http://npd-banking.co"
+CORS_ORIGINS = os.getenv("CORS_ORIGINS", "http://localhost:3000")
 
 logger = get_json_logger("api-producer")
 
@@ -52,16 +52,26 @@ app.add_middleware(
 )
 
 
+@app.get("/health/live")
+async def liveness():
+    """Liveness probe — process is running (no external dependency check)."""
+    return {"status": "alive", "service": "api-producer"}
+
+
 @app.get("/health")
+@app.get("/health/ready")
 async def health():
-    """Health check — phải định nghĩa TRƯỚC catch-all /{path:path}."""
+    """Readiness probe — phải định nghĩa TRƯỚC catch-all /{path:path}."""
     try:
-        if redis:
-            await redis.ping()
-        return {"status": "healthy", "service": "api-producer", "redis": "ok"}
+        if not redis:
+            raise RuntimeError("Redis not initialized")
+        await redis.ping()
+        if not rmq_connection or rmq_connection.is_closed:
+            raise RuntimeError("RabbitMQ not connected")
+        return {"status": "healthy", "service": "api-producer", "redis": "ok", "rabbitmq": "ok"}
     except Exception as e:
         log_error_event(logger, "health_check_failed", exc=e, service="api-producer")
-        return JSONResponse(status_code=503, content={"status": "unhealthy", "error": str(e)})
+        return JSONResponse(status_code=503, content={"status": "unhealthy", "service": "api-producer"})
 
 
 @app.api_route("/{path:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH"])
@@ -110,7 +120,7 @@ async def proxy_to_queue(request: Request, path: str):
         return JSONResponse(status_code=504, content={"detail": "Gateway timeout"})
     except Exception as e:
         log_error_event(logger, "producer_error", exc=e, path=full_path, service="api-producer")
-        return JSONResponse(status_code=502, content={"detail": str(e)})
+        return JSONResponse(status_code=502, content={"detail": "Upstream service unavailable"})
 
     # Result format: { "status": 200, "body": {...} } or { "status": 401, "body": {"detail": "..."} }
     status = result.get("status", 200)

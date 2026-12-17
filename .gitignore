@@ -3,3 +3,19 @@ npm-debug.log*
 yarn-error.log*
 .env
 **/node_modules/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+
+# Terraform (never commit local state or secrets)
+**/.terraform/
+*.tfstate
+*.tfstate.*
+terraform.tfvars
+*.auto.tfvars
+crash.log
+override.tf
+override.tf.json

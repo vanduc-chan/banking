@@ -18,6 +18,14 @@ if TYPE_CHECKING:
 RABBITMQ_URL = os.getenv("RABBITMQ_URL", "amqp://guest:guest@rabbitmq:5672/")
 RESPONSE_TIMEOUT = int(os.getenv("RABBITMQ_RESPONSE_TIMEOUT", "60"))
 RESPONSE_TTL = int(os.getenv("RABBITMQ_RESPONSE_TTL", "60"))
+RABBITMQ_QUEUE_TYPE = os.getenv("RABBITMQ_QUEUE_TYPE", "classic").strip().lower()
+
+
+def get_queue_arguments() -> dict:
+    """Return RabbitMQ queue arguments (set RABBITMQ_QUEUE_TYPE=quorum for Amazon MQ Cluster HA)."""
+    if RABBITMQ_QUEUE_TYPE == "quorum":
+        return {"x-queue-type": "quorum"}
+    return {}
 
 
 def path_to_queue(path: str) -> str | None:
@@ -57,7 +65,7 @@ async def publish_and_wait(
     redis_key = f"response:{correlation_id}"
 
     # Ensure queue exists
-    queue = await channel.declare_queue(queue_name, durable=True)
+    queue = await channel.declare_queue(queue_name, durable=True, arguments=get_queue_arguments())
     await channel.default_exchange.publish(
         Message(
             body=json.dumps(body).encode(),

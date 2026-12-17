@@ -13,7 +13,8 @@ from common.redis_utils import get_user_id_from_session, create_redis_client
 from common.observability import instrument_fastapi
 from common.logging_utils import get_json_logger, RequestLogMiddleware, log_event, setup_exception_logging
 
-Base.metadata.create_all(bind=engine)
+if os.getenv("AUTO_CREATE_TABLES", "true").lower() == "true":
+    Base.metadata.create_all(bind=engine)
 
 REDIS_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")
 CORS_ORIGINS = os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",")
@@ -300,7 +301,13 @@ async def admin_user_detail(
     }
 
 
+@app.get("/health/live")
+async def liveness():
+    return {"status": "alive", "service": "account-service"}
+
+
 @app.get("/health")
+@app.get("/health/ready")
 async def health_check():
     """Health check endpoint"""
     try:

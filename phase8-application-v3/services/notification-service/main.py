@@ -9,6 +9,7 @@ import json
 from contextlib import asynccontextmanager, nullcontext
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Request, Header
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 from sqlalchemy import select
 from redis.asyncio import Redis
@@ -16,11 +17,12 @@ from redis.asyncio import Redis
 from common.db import SessionLocal, engine, Base, log_db_pool_status
 from common.models import Notification
 from common.redis_utils import get_user_id_from_session, set_presence, create_redis_client
-from common.rabbitmq_utils import store_response
+from common.rabbitmq_utils import store_response, get_queue_arguments
 from common.logging_utils import get_json_logger, log_event, log_error_event, should_log_request_flow
 from common.observability import instrument_fastapi, get_tracer
 
-Base.metadata.create_all(bind=engine)
+if os.getenv("AUTO_CREATE_TABLES", "false").lower() == "true":
+    Base.metadata.create_all(bind=engine)
 
 REDIS_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")
 RABBITMQ_URL = os.getenv("RABBITMQ_URL", "amqp://guest:guest@rabbitmq:5672/")
@@ -68,7 +70,7 @@ async def process_message(message):
         except Exception as e:
             log_error_event(logger, "consumer_error", exc=e, correlation_id=body.get("correlation_id"), service="notification-service", queue="notification.requests")
             if body.get("correlation_id"):
-                await store_response(redis, body["correlation_id"], {"status": 500, "body": {"detail": str(e)}}, logger=logger)
+                await store_response(redis, body["correlation_id"], {"status": 500, "body": {"detail": "Internal server error"}}, logger=logger)
 
 
 async def consume():
@@ -76,7 +78,7 @@ async def consume():
     connection = await aio_pika.connect_robust(RABBITMQ_URL)
     channel = await connection.channel()
     await channel.set_qos(prefetch_count=5)
-    queue = await channel.declare_queue("notification.requests", durable=True)
+    queue = await channel.declare_queue("notification.requests", durable=True, arguments=get_queue_arguments())
     await queue.consume(process_message)
     log_event(logger, "rabbitmq_connected")
     log_event(logger, "notification_consumer_started", queue="notification.requests")
@@ -157,22 +159,35 @@ async def ws(websocket: WebSocket):
             pass
 
 
+@app.get("/health/live")
+async def liveness():
+    return {"status": "alive", "service": "notification-service"}
+
+
 @app.get("/health")
+@app.get("/health/ready")
 async def health():
+    checks = {"database": "ok", "redis": "ok"}
+    healthy = True
     try:
-        if redis:
-            await redis.ping()
-        db = SessionLocal()
-        try:
-            db.execute(select(1))
-            db_status = "ok"
-        except Exception:
-            db_status = "error"
-        finally:
-            db.close()
-        return {"status": "healthy", "service": "notification-service", "database": db_status, "redis": "ok"}
-    except Exception as e:
-        return {"status": "unhealthy", "error": str(e)}
+        if not redis:
+            raise RuntimeError("Redis not initialized")
+        await redis.ping()
+    except Exception:
+        checks["redis"] = "error"
+        healthy = False
+    db = SessionLocal()
+    try:
+        db.execute(select(1))
+    except Exception:
+        checks["database"] = "error"
+        healthy = False
+    finally:
+        db.close()
+    return JSONResponse(
+        status_code=200 if healthy else 503,
+        content={"status": "healthy" if healthy else "unhealthy", "service": "notification-service", **checks},
+    )
 
 
 async def _get_notifications(x_session: str | None) -> list:
