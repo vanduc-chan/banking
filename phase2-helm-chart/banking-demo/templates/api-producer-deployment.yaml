@@ -19,6 +19,16 @@ spec:
         app: {{ include "banking-demo.api-producer.fullname" . }}
         {{- include "banking-demo.api-producer.selectorLabels" . | nindent 8 }}
     spec:
+      terminationGracePeriodSeconds: 30
+      {{- if and .Values.ha .Values.ha.topologySpread .Values.ha.topologySpread.enabled }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: {{ include "banking-demo.api-producer.fullname" . }}
+      {{- end }}
       containers:
         - name: api-producer
           image: "{{ $svc.image.repository }}:{{ $svc.image.tag }}"
@@ -43,6 +53,13 @@ spec:
             - name: {{ $k }}
               value: {{ $v | quote }}
             {{- end }}
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: {{ $svc.service.port }}
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            timeoutSeconds: 2
           {{- if $svc.readinessProbe.enabled }}
           readinessProbe:
             httpGet:

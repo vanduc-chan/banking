@@ -1,0 +1,22 @@
+{{- if and .Values.ha .Values.ha.pdb .Values.ha.pdb.enabled }}
+{{- $minAvailable := .Values.ha.pdb.minAvailable | default 1 }}
+{{- range $name := list "auth-service" "account-service" "transfer-service" "notification-service" "api-producer" "frontend" }}
+{{- $svc := index $.Values $name }}
+{{- if and $svc $svc.enabled }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}-pdb
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    app: {{ $name }}
+    {{- include "banking-demo.labels" $ | nindent 4 }}
+spec:
+  minAvailable: {{ $minAvailable }}
+  selector:
+    matchLabels:
+      app: {{ $name }}
+{{- end }}
+{{- end }}
+{{- end }}

@@ -14,6 +14,14 @@ metadata:
     haproxy.org/timeout-tunnel: "1h"
     # Load test 500+ CCU — tăng max connections tới Kong backend (mặc định có thể thấp)
     haproxy.org/maxconn-server: "1000"
+  {{- else if eq .Values.ingress.className "nginx" }}
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-connect-timeout: "60"
+    {{- with .Values.ingress.annotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
   {{- end }}
 spec:
   ingressClassName: {{ .Values.ingress.className }}

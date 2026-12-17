@@ -55,10 +55,14 @@ on:
         default: false
         type: boolean
 
+permissions:
+  id-token: write
+  contents: write
+
 env:
-  # GitLab Container Registry (từ phase1)
-  REGISTRY: registry.gitlab.com
-  IMAGE_PREFIX: kiettt164/banking-demo-payment
+  # Amazon ECR (AWS Production) — chỉ cần tạo GitHub Secret AWS_ROLE_ARN từ Terraform output
+  AWS_REGION: ap-southeast-1
+  IMAGE_PREFIX: banking
 
 jobs:
   # ============================================================
@@ -302,7 +306,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/${{ matrix.name }}
+          images: ${{ env.IMAGE_PREFIX }}/${{ matrix.name }}
           tags: |
             type=sha,prefix=${{ matrix.version == 'v3' && 'v3-' || '' }}
             type=ref,event=branch
@@ -391,20 +395,24 @@ jobs:
         if: steps.should-push.outputs.push == 'true' && steps.check-artifact.outputs.exists == 'true'
         run: docker load -i /tmp/${{ matrix.service }}.tar
 
-      - name: Log in to GitLab Container Registry
+      - name: Configure AWS credentials via OIDC
         if: steps.should-push.outputs.push == 'true' && steps.check-artifact.outputs.exists == 'true'
-        uses: docker/login-action@v3
+        uses: aws-actions/configure-aws-credentials@v4
         with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ secrets.GITLAB_USERNAME }}
-          password: ${{ secrets.GITLAB_TOKEN }}
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        if: steps.should-push.outputs.push == 'true' && steps.check-artifact.outputs.exists == 'true'
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
 
       - name: Generate tags
         if: steps.should-push.outputs.push == 'true' && steps.check-artifact.outputs.exists == 'true'
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/${{ matrix.service }}
+          images: ${{ steps.login-ecr.outputs.registry }}/${{ env.IMAGE_PREFIX }}/${{ matrix.service }}
           tags: |
             type=sha,prefix=
             type=ref,event=branch
@@ -413,7 +421,6 @@ jobs:
       - name: Tag and push
         if: steps.should-push.outputs.push == 'true' && steps.check-artifact.outputs.exists == 'true'
         run: |
-          IMAGE_NAME="${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/${{ matrix.service }}"
           LOADED_IMAGE=$(docker images --format "{{.Repository}}:{{.Tag}}" | head -1)
 
           for tag in $(echo "${{ steps.meta.outputs.tags }}" | tr ',' '\n'); do
@@ -523,11 +530,23 @@ jobs:
             echo "scan=false" >> $GITHUB_OUTPUT
           fi
 
+      - name: Configure AWS credentials via OIDC (for ECR scan)
+        if: steps.should-scan.outputs.scan == 'true'
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        if: steps.should-scan.outputs.scan == 'true'
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
       - name: Run Trivy scan
         if: steps.should-scan.outputs.scan == 'true'
         uses: aquasecurity/trivy-action@master
         with:
-          image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/${{ matrix.service }}:latest
+          image-ref: ${{ steps.login-ecr.outputs.registry }}/${{ env.IMAGE_PREFIX }}/${{ matrix.service }}:latest
           format: table
           exit-code: 0
           severity: HIGH,CRITICAL

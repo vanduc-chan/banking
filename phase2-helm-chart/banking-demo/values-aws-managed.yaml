@@ -1,0 +1,119 @@
+# ============================================================
+# AWS Full Managed HA Override Values (EKS + RDS + ElastiCache + MQ + ECR)
+# Cách dùng:
+#   1. Thay <AWS_ACCOUNT_ID> bằng ID tài khoản AWS của bạn
+#   2. Thay <YOUR_DOMAIN_OR_NLB_DNS> bằng domain hoặc DNS của AWS NLB
+#   3. Dùng kèm khi deploy Helm / ArgoCD
+# ============================================================
+
+global:
+  namespace: banking
+  secretName: banking-db-secret
+  corsOrigins: "https://<YOUR_DOMAIN_OR_NLB_DNS>"
+
+# TẮT tạo Secret từ Helm — dùng External Secrets Operator đồng bộ từ AWS Secrets Manager
+secret:
+  enabled: false
+
+# Bật các tính năng HA chuẩn Production (PDB + Multi-AZ Topology Spread)
+ha:
+  pdb:
+    enabled: true
+    minAvailable: 1
+  topologySpread:
+    enabled: true
+
+# NGINX Ingress Controller sau AWS NLB (hỗ trợ ExternalName + WebSocket /ws)
+ingress:
+  enabled: true
+  className: nginx
+  host: <YOUR_DOMAIN_OR_NLB_DNS>
+  name: banking-ingress
+  annotations:
+    # Bỏ comment dòng dưới sau khi cài cert-manager ClusterIssuer
+    # cert-manager.io/cluster-issuer: "letsencrypt-prod"
+  paths:
+    - path: /
+      pathType: Prefix
+      serviceName: frontend
+      servicePort: 80
+    - path: /api
+      pathType: Prefix
+      serviceName: kong-proxy-ext
+      servicePort: 8000
+    - path: /ws
+      pathType: Prefix
+      serviceName: kong-proxy-ext
+      servicePort: 8000
+
+# Tắt DB/Redis/RabbitMQ/Kong inline (dùng AWS Managed RDS/ElastiCache/MQ + Kong HA ns riêng)
+postgres:
+  enabled: false
+redis:
+  enabled: false
+rabbitmq:
+  enabled: false
+kong:
+  enabled: false
+
+# HA: nâng replicas >= 2 cho toàn bộ services + tắt AUTO_CREATE_TABLES tránh race condition
+frontend:
+  replicas: 2
+  image:
+    repository: <AWS_ACCOUNT_ID>.dkr.ecr.ap-southeast-1.amazonaws.com/banking/frontend
+    pullPolicy: IfNotPresent
+  imagePullSecrets: []
+
+api-producer:
+  enabled: true
+  replicas: 2
+  image:
+    repository: <AWS_ACCOUNT_ID>.dkr.ecr.ap-southeast-1.amazonaws.com/banking/api-producer
+    pullPolicy: IfNotPresent
+  extraEnv:
+    CORS_ORIGINS: "https://<YOUR_DOMAIN_OR_NLB_DNS>"
+    RABBITMQ_QUEUE_TYPE: "classic" # Đổi thành "quorum" nếu dùng Amazon MQ CLUSTER_MULTI_AZ
+
+auth-service:
+  replicas: 2
+  image:
+    repository: <AWS_ACCOUNT_ID>.dkr.ecr.ap-southeast-1.amazonaws.com/banking/auth-service
+    pullPolicy: IfNotPresent
+  imagePullSecrets: []
+  corsOrigins: "https://<YOUR_DOMAIN_OR_NLB_DNS>"
+  extraEnv:
+    AUTO_CREATE_TABLES: "false"
+    RABBITMQ_QUEUE_TYPE: "classic"
+
+account-service:
+  replicas: 2
+  image:
+    repository: <AWS_ACCOUNT_ID>.dkr.ecr.ap-southeast-1.amazonaws.com/banking/account-service
+    pullPolicy: IfNotPresent
+  imagePullSecrets: []
+  corsOrigins: "https://<YOUR_DOMAIN_OR_NLB_DNS>"
+  extraEnv:
+    AUTO_CREATE_TABLES: "false"
+    RABBITMQ_QUEUE_TYPE: "classic"
+
+transfer-service:
+  replicas: 2
+  image:
+    repository: <AWS_ACCOUNT_ID>.dkr.ecr.ap-southeast-1.amazonaws.com/banking/transfer-service
+    pullPolicy: IfNotPresent
+  imagePullSecrets: []
+  corsOrigins: "https://<YOUR_DOMAIN_OR_NLB_DNS>"
+  extraEnv:
+    AUTO_CREATE_TABLES: "false"
+    RABBITMQ_QUEUE_TYPE: "classic"
+
+notification-service:
+  replicas: 2
+  image:
+    repository: <AWS_ACCOUNT_ID>.dkr.ecr.ap-southeast-1.amazonaws.com/banking/notification-service
+    pullPolicy: IfNotPresent
+  imagePullSecrets: []
+  corsOrigins: "https://<YOUR_DOMAIN_OR_NLB_DNS>"
+  extraEnv:
+    AUTO_CREATE_TABLES: "false"
+    RABBITMQ_QUEUE_TYPE: "classic"
