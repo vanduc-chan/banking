@@ -34,7 +34,7 @@ variable "single_nat_gateway" {
 variable "eks_cluster_version" {
   description = "Phiên bản Kubernetes trên Amazon EKS"
   type        = string
-  default     = "1.31"
+  default     = "1.32"
 }
 
 variable "eks_system_instance_types" {
