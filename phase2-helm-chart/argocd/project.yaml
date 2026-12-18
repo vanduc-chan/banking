@@ -35,8 +35,6 @@ spec:
       kind: "*"
     - group: policy
       kind: "*"
-  # Chỉ cho phép deploy từ repo trên, không cho phép repo khác
-  sourceNamespace: ""
   # OrphanedResources: theo dõi resource không còn trong Git (tùy chọn)
   orphanedResources:
     warn: true
