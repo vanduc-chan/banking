@@ -40,11 +40,17 @@ ingress:
     - path: /api
       pathType: Prefix
       serviceName: kong-proxy-ext
-      servicePort: 8000
+      servicePort: 80
     - path: /ws
       pathType: Prefix
       serviceName: kong-proxy-ext
-      servicePort: 8000
+      servicePort: 80
+
+kongExternalService:
+  enabled: true
+  name: kong-proxy-ext
+  externalName: kong-kong-proxy.kong.svc.cluster.local
+  port: 80
 
 # Tắt DB/Redis/RabbitMQ/Kong inline (dùng AWS Managed RDS/ElastiCache/MQ + Kong HA ns riêng)
 postgres:
