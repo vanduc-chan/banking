@@ -1,0 +1,53 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: banking-aws-prod
+  namespace: argocd
+  labels:
+    app.kubernetes.io/name: banking-aws-prod
+spec:
+  project: banking-demo
+  source:
+    repoURL: https://github.com/vanduc-chan/banking.git
+    targetRevision: main
+    path: phase2-helm-chart/banking-demo
+    helm:
+      releaseName: banking-demo
+      valueFiles:
+        - charts/common/values.yaml
+        - charts/auth-service/values.yaml
+        - charts/account-service/values.yaml
+        - charts/transfer-service/values.yaml
+        - charts/notification-service/values.yaml
+        - charts/frontend/values.yaml
+        - charts/api-producer/values.yaml
+        - values-phase8.yaml
+        - values-aws-managed.yaml
+      parameters:
+        - name: namespace.enabled
+          value: "false"
+        - name: secret.enabled
+          value: "false"
+        - name: postgres.enabled
+          value: "false"
+        - name: redis.enabled
+          value: "false"
+        - name: rabbitmq.enabled
+          value: "false"
+        - name: kong.enabled
+          value: "false"
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: banking
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: false
+    syncOptions:
+      - ApplyOutOfSyncOnly=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 1m

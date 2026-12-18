@@ -9,7 +9,7 @@
 global:
   namespace: banking
   secretName: banking-db-secret
-  corsOrigins: "https://<YOUR_DOMAIN_OR_NLB_DNS>"
+  corsOrigins: "http://localhost:8080,http://localhost:3000"
 
 # TẮT tạo Secret từ Helm — dùng External Secrets Operator đồng bộ từ AWS Secrets Manager
 secret:
@@ -27,7 +27,7 @@ ha:
 ingress:
   enabled: true
   className: nginx
-  host: <YOUR_DOMAIN_OR_NLB_DNS>
+  host: ""
   name: banking-ingress
   annotations:
     # Bỏ comment dòng dưới sau khi cài cert-manager ClusterIssuer
@@ -60,7 +60,7 @@ kong:
 frontend:
   replicas: 2
   image:
-    repository: <AWS_ACCOUNT_ID>.dkr.ecr.ap-southeast-1.amazonaws.com/banking/frontend
+    repository: 309965489233.dkr.ecr.ap-southeast-1.amazonaws.com/banking/frontend
     pullPolicy: IfNotPresent
   imagePullSecrets: []
 
@@ -68,19 +68,19 @@ api-producer:
   enabled: true
   replicas: 2
   image:
-    repository: <AWS_ACCOUNT_ID>.dkr.ecr.ap-southeast-1.amazonaws.com/banking/api-producer
+    repository: 309965489233.dkr.ecr.ap-southeast-1.amazonaws.com/banking/api-producer
     pullPolicy: IfNotPresent
   extraEnv:
-    CORS_ORIGINS: "https://<YOUR_DOMAIN_OR_NLB_DNS>"
+    CORS_ORIGINS: "http://localhost:8080,http://localhost:3000"
     RABBITMQ_QUEUE_TYPE: "classic" # Đổi thành "quorum" nếu dùng Amazon MQ CLUSTER_MULTI_AZ
 
 auth-service:
   replicas: 2
   image:
-    repository: <AWS_ACCOUNT_ID>.dkr.ecr.ap-southeast-1.amazonaws.com/banking/auth-service
+    repository: 309965489233.dkr.ecr.ap-southeast-1.amazonaws.com/banking/auth-service
     pullPolicy: IfNotPresent
   imagePullSecrets: []
-  corsOrigins: "https://<YOUR_DOMAIN_OR_NLB_DNS>"
+  corsOrigins: "http://localhost:8080,http://localhost:3000"
   extraEnv:
     AUTO_CREATE_TABLES: "false"
     RABBITMQ_QUEUE_TYPE: "classic"
@@ -88,10 +88,10 @@ auth-service:
 account-service:
   replicas: 2
   image:
-    repository: <AWS_ACCOUNT_ID>.dkr.ecr.ap-southeast-1.amazonaws.com/banking/account-service
+    repository: 309965489233.dkr.ecr.ap-southeast-1.amazonaws.com/banking/account-service
     pullPolicy: IfNotPresent
   imagePullSecrets: []
-  corsOrigins: "https://<YOUR_DOMAIN_OR_NLB_DNS>"
+  corsOrigins: "http://localhost:8080,http://localhost:3000"
   extraEnv:
     AUTO_CREATE_TABLES: "false"
     RABBITMQ_QUEUE_TYPE: "classic"
@@ -99,10 +99,10 @@ account-service:
 transfer-service:
   replicas: 2
   image:
-    repository: <AWS_ACCOUNT_ID>.dkr.ecr.ap-southeast-1.amazonaws.com/banking/transfer-service
+    repository: 309965489233.dkr.ecr.ap-southeast-1.amazonaws.com/banking/transfer-service
     pullPolicy: IfNotPresent
   imagePullSecrets: []
-  corsOrigins: "https://<YOUR_DOMAIN_OR_NLB_DNS>"
+  corsOrigins: "http://localhost:8080,http://localhost:3000"
   extraEnv:
     AUTO_CREATE_TABLES: "false"
     RABBITMQ_QUEUE_TYPE: "classic"
@@ -110,10 +110,10 @@ transfer-service:
 notification-service:
   replicas: 2
   image:
-    repository: <AWS_ACCOUNT_ID>.dkr.ecr.ap-southeast-1.amazonaws.com/banking/notification-service
+    repository: 309965489233.dkr.ecr.ap-southeast-1.amazonaws.com/banking/notification-service
     pullPolicy: IfNotPresent
   imagePullSecrets: []
-  corsOrigins: "https://<YOUR_DOMAIN_OR_NLB_DNS>"
+  corsOrigins: "http://localhost:8080,http://localhost:3000"
   extraEnv:
     AUTO_CREATE_TABLES: "false"
     RABBITMQ_QUEUE_TYPE: "classic"
