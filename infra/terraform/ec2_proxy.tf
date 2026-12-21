@@ -95,7 +95,15 @@ resource "aws_instance" "proxy" {
   user_data = <<-EOF
     #!/bin/bash
     set -e
-    dnf install -y nginx awscli
+    # Tạo 1GB swap để dnf không bị OOM trên t4g.nano (512MB RAM)
+    if [ ! -f /swapfile ]; then
+      dd if=/dev/zero of=/swapfile bs=128M count=8
+      chmod 600 /swapfile
+      mkswap /swapfile
+      swapon /swapfile
+      echo '/swapfile none swap sw 0 0' >> /etc/fstab
+    fi
+    dnf install -y nginx
 
     cat <<'SCRIPT' > /usr/local/bin/update-eks-upstreams.sh
     #!/bin/bash
