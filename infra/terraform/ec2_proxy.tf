@@ -154,9 +154,8 @@ resource "aws_instance" "proxy" {
     }
     NGINX
 
-    # Tắt server block mặc định trong nginx.conf nếu có xung đột default_server
-    sed -i 's/listen       80 default_server;/listen       8088;/' /etc/nginx/nginx.conf || true
-    sed -i 's/listen       \[::\]:80 default_server;/listen       [::]:8088;/' /etc/nginx/nginx.conf || true
+    # Tắt server block mặc định trong nginx.conf để tránh xung đột port 80
+    sed -i 's/listen       80;/listen       8088;/g; s/listen       80 default_server;/listen       8088;/g; s/listen       \[::\]:80;/listen       [::]:8088;/g; s/listen       \[::\]:80 default_server;/listen       [::]:8088;/g' /etc/nginx/nginx.conf || true
 
     /usr/local/bin/update-eks-upstreams.sh
     systemctl enable --now nginx
