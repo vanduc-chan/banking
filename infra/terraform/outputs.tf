@@ -47,3 +47,13 @@ output "github_actions_role_arn" {
   description = "IAM Role ARN dán vào GitHub Repository Secret 'AWS_ROLE_ARN'"
   value       = aws_iam_role.github_actions_ecr.arn
 }
+
+output "reverse_proxy_public_ip" {
+  description = "Public IP cố định của EC2 Reverse Proxy (truy cập web Banking tại http://<IP>)"
+  value       = aws_eip.proxy.public_ip
+}
+
+output "banking_web_url" {
+  description = "URL truy cập Web Banking qua EC2 Reverse Proxy"
+  value       = "http://${aws_eip.proxy.public_ip}"
+}
